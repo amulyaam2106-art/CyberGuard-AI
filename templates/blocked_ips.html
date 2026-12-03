@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+{% block title %}Blocked IP Management — CyberGuard AI{% endblock %}
+{% block page_heading %}Blocked IP &amp; Restricted User Management{% endblock %}
+{% block page_subheading %}Manage automatic AI-Gateway firewall blocks, manual IP rules, and temporary user restrictions{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+    <!-- Manual IP Block Form -->
+    <div class="col-lg-5">
+        <div class="cyber-card h-100">
+            <div class="card-header">
+                <i class="bi bi-shield-x text-danger me-2"></i>Manually Block IP Address
+            </div>
+            <div class="p-3">
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold text-secondary">IP Address</label>
+                    <input id="block-ip-input" class="form-control form-control-sm code-mono" placeholder="e.g. 192.168.99.45">
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold text-secondary">Attack Type / Category</label>
+                    <select id="block-type-input" class="form-select form-select-sm">
+                        <option>Manual Block</option>
+                        <option>SQL Injection</option>
+                        <option>XSS Attack</option>
+                        <option>Brute Force Attack</option>
+                        <option>API Abuse</option>
+                        <option>Suspicious Activity</option>
+                    </select>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold text-secondary">Reason</label>
+                    <input id="block-reason-input" class="form-control form-control-sm" value="Blocked by SOC administrator">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold text-secondary">Duration (minutes, blank = permanent)</label>
+                    <input id="block-duration-input" type="number" class="form-control form-control-sm" placeholder="60">
+                </div>
+                <button class="btn btn-danger btn-sm w-100 fw-semibold" onclick="manualBlockIp()">
+                    <i class="bi bi-slash-circle me-1"></i> Enforce IP Block
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Temporarily Restricted Users -->
+    <div class="col-lg-7">
+        <div class="cyber-card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-person-lock text-warning me-2"></i>Temporarily Restricted Users</span>
+                <span class="soc-pill soc-pill-warning" id="restricted-count">0 active</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-cyber align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Username</th>
+                            <th>Reason</th>
+                            <th>Expires (UTC)</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="restricted-users-body">
+                        <tr><td colspan="4" class="text-center text-muted py-4">Loading restricted users...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Active Blocked IPs -->
+<div class="cyber-card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-ban text-danger me-2"></i>Active Blocked IP Addresses</span>
+        <button class="btn btn-sm btn-outline-royal" onclick="loadBlockedIps()">
+            <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+        </button>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-cyber align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>IP Address</th>
+                    <th>Attack Type</th>
+                    <th>Reason</th>
+                    <th>Blocked By</th>
+                    <th>Blocked At (UTC)</th>
+                    <th>Expires</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody id="blocked-ips-body">
+                <tr><td colspan="7" class="text-center text-muted py-4">Loading blocked IPs...</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadBlockedIps() {
+    try {
+        const data = await fetchJson("/api/dashboard/blocked-ips");
+        const ips = data.blocked_ips || [];
+        const users = data.restricted_users || [];
+
+        document.getElementById("restricted-count").textContent = `${users.length} active`;
+
+        const ipBody = document.getElementById("blocked-ips-body");
+        if (!ips.length) {
+            ipBody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">No active blocked IPs.</td></tr>';
+        } else {
+            ipBody.innerHTML = ips.map(r => `
+                <tr>
+                    <td class="code-mono text-danger fw-semibold">${escapeHtml(r.ip_address)}</td>
+                    <td>${badgeForLabel(r.attack_type)}</td>
+                    <td>${escapeHtml(r.reason)}</td>
+                    <td><span class="soc-pill soc-pill-slate">${escapeHtml(r.blocked_by)}</span></td>
+                    <td class="text-muted text-nowrap">${escapeHtml(r.blocked_at)}</td>
+                    <td class="text-muted text-nowrap">${escapeHtml(r.expires_at || "Permanent")}</td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-success py-0" onclick="unblockIp('${escapeHtml(r.ip_address)}')">
+                            <i class="bi bi-unlock me-1"></i>Unblock
+                        </button>
+                    </td>
+                </tr>
+            `).join("");
+        }
+
+        const userBody = document.getElementById("restricted-users-body");
+        if (!users.length) {
+            userBody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-4">No temporarily restricted users.</td></tr>';
+        } else {
+            userBody.innerHTML = users.map(u => `
+                <tr>
+                    <td class="fw-semibold text-primary">${escapeHtml(u.username)}</td>
+                    <td>${escapeHtml(u.reason)}</td>
+                    <td class="text-muted text-nowrap">${escapeHtml(u.expires_at)}</td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-success py-0" onclick="liftUser('${escapeHtml(u.username)}')">
+                            Restore
+                        </button>
+                    </td>
+                </tr>
+            `).join("");
+        }
+    } catch (err) {
+        console.error(err);
+    }
+}
+
+async function manualBlockIp() {
+    const ip = document.getElementById("block-ip-input").value.trim();
+    const attackType = document.getElementById("block-type-input").value;
+    const reason = document.getElementById("block-reason-input").value.trim();
+    const duration = document.getElementById("block-duration-input").value;
+    if (!ip) return showToast("Please enter an IP address.", "warning");
+    try {
+        await fetchJson("/api/dashboard/blocked-ips", {
+            method: "POST",
+            body: JSON.stringify({ ip_address: ip, attack_type: attackType, reason, duration_minutes: duration || null })
+        });
+        document.getElementById("block-ip-input").value = "";
+        await loadBlockedIps();
+        showToast(`IP ${ip} blocked successfully.`, "success");
+    } catch (err) {
+        showToast("Failed to block IP: " + err.message, "danger");
+    }
+}
+
+async function unblockIp(ip) {
+    try {
+        await fetchJson("/api/dashboard/blocked-ips/unblock", {
+            method: "POST",
+            body: JSON.stringify({ ip_address: ip })
+        });
+        await loadBlockedIps();
+        showToast(`IP ${ip} unblocked.`, "success");
+    } catch (err) {
+        showToast("Failed to unblock IP: " + err.message, "danger");
+    }
+}
+
+async function liftUser(username) {
+    try {
+        await fetchJson("/api/dashboard/restricted-users/lift", {
+            method: "POST",
+            body: JSON.stringify({ username })
+        });
+        await loadBlockedIps();
+        showToast(`Restriction lifted for ${username}.`, "success");
+    } catch (err) {
+        showToast("Failed to restore user: " + err.message, "danger");
+    }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    loadBlockedIps();
+    setInterval(loadBlockedIps, 6000);
+});
+</script>
+{% endblock %}

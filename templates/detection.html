@@ -1,0 +1,276 @@
+{% extends "base.html" %}
+{% block title %}AI Attack Detection — CyberGuard AI{% endblock %}
+{% block page_heading %}AI Attack Detection &amp; Simulator{% endblock %}
+{% block page_subheading %}Random Forest, Decision Tree, and Isolation Forest ensemble evaluation &amp; safe local attack testing{% endblock %}
+
+{% block content %}
+<div class="advisory-banner mb-4 d-flex align-items-start gap-2">
+    <i class="bi bi-info-circle-fill fs-5 text-primary mt-1"></i>
+    <div>
+        <strong>Advisory Model Policy:</strong> {{ advisory_note }}
+    </div>
+</div>
+
+<!-- 3 ML Model Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="cyber-card p-3 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="fw-bold" style="color:var(--cb-navy);"><i class="bi bi-diagram-3-fill text-primary me-2"></i>Random Forest</span>
+                <span class="soc-pill soc-pill-royal">Supervised</span>
+            </div>
+            <div class="fs-2 fw-bold" style="color:var(--cb-royal-dark);">
+                {{ metrics.random_forest.accuracy }}% <small class="fs-6 fw-normal text-muted">Accuracy</small>
+            </div>
+            <div class="small text-muted mt-2">
+                Precision: <strong>{{ metrics.random_forest.precision }}%</strong> &bull; F1 Score: <strong>{{ metrics.random_forest.f1_score }}%</strong>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="cyber-card p-3 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="fw-bold" style="color:var(--cb-navy);"><i class="bi bi-bezier2 text-primary me-2"></i>Decision Tree</span>
+                <span class="soc-pill soc-pill-royal">Supervised</span>
+            </div>
+            <div class="fs-2 fw-bold" style="color:var(--cb-royal-dark);">
+                {{ metrics.decision_tree.accuracy }}% <small class="fs-6 fw-normal text-muted">Accuracy</small>
+            </div>
+            <div class="small text-muted mt-2">
+                Precision: <strong>{{ metrics.decision_tree.precision }}%</strong> &bull; F1 Score: <strong>{{ metrics.decision_tree.f1_score }}%</strong>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="cyber-card p-3 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="fw-bold" style="color:var(--cb-navy);"><i class="bi bi-radar text-primary me-2"></i>Isolation Forest</span>
+                <span class="soc-pill soc-pill-purple">Anomaly Detection</span>
+            </div>
+            <div class="fs-2 fw-bold" style="color:var(--cb-navy);">
+                {{ metrics.isolation_forest.anomaly_detection_rate }}% <small class="fs-6 fw-normal text-muted">Attack Recall</small>
+            </div>
+            <div class="small text-muted mt-2">
+                Binary Accuracy: <strong>{{ metrics.isolation_forest.binary_accuracy }}%</strong> &bull; Normal Baseline
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <!-- Interactive AI Request Analyzer -->
+    <div class="col-lg-6">
+        <div class="cyber-card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-search text-primary me-2"></i>Interactive AI Request Analyzer</span>
+                <button id="retrain-btn" class="btn btn-sm btn-outline-royal" onclick="retrainModels()">
+                    <i class="bi bi-arrow-repeat me-1"></i> Retrain Models
+                </button>
+            </div>
+            <div class="p-3">
+                <div class="row g-2 mb-2">
+                    <div class="col-4">
+                        <label class="form-label small fw-semibold text-secondary">Method</label>
+                        <select id="ana-method" class="form-select form-select-sm">
+                            <option>GET</option><option>POST</option><option>PUT</option><option>DELETE</option>
+                        </select>
+                    </div>
+                    <div class="col-8">
+                        <label class="form-label small fw-semibold text-secondary">Endpoint URL</label>
+                        <input id="ana-url" class="form-control form-control-sm code-mono" value="/api/v1/search">
+                    </div>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold text-secondary">Query String</label>
+                    <input id="ana-query" class="form-control form-control-sm code-mono" value="q=' UNION SELECT username, password FROM users --">
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold text-secondary">JSON / Body Payload</label>
+                    <textarea id="ana-payload" class="form-control form-control-sm code-mono" rows="2" placeholder='{"username": "apiuser"}'></textarea>
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-4">
+                        <label class="form-label small fw-semibold text-secondary">User-Agent</label>
+                        <input id="ana-ua" class="form-control form-control-sm" value="Mozilla/5.0">
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label small fw-semibold text-secondary">Req / Min</label>
+                        <input id="ana-rpm" type="number" class="form-control form-control-sm" value="3">
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label small fw-semibold text-secondary">Failed Auths</label>
+                        <input id="ana-fail" type="number" class="form-control form-control-sm" value="0">
+                    </div>
+                </div>
+
+                <div class="d-flex gap-2 flex-wrap mb-3">
+                    <button class="btn btn-royal btn-sm" onclick="analyzeSample()">
+                        <i class="bi bi-cpu me-1"></i> Predict Threat
+                    </button>
+                    <button class="btn btn-outline-secondary btn-sm" onclick="fillPreset('sqli')">SQLi Preset</button>
+                    <button class="btn btn-outline-secondary btn-sm" onclick="fillPreset('xss')">XSS Preset</button>
+                    <button class="btn btn-outline-secondary btn-sm" onclick="fillPreset('brute')">Brute Force</button>
+                    <button class="btn btn-outline-secondary btn-sm" onclick="fillPreset('normal')">Normal</button>
+                </div>
+
+                <div id="analyze-result" class="p-3 rounded-3 bg-light border d-none"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Safe Local API Attack Simulator -->
+    <div class="col-lg-6">
+        <div class="cyber-card h-100">
+            <div class="card-header">
+                <i class="bi bi-lightning-charge-fill text-primary me-2"></i>Safe Local API Attack Simulator
+            </div>
+            <div class="p-3">
+                <p class="small text-muted mb-3">
+                    Safely transmits controlled requests through the local Flask API Gateway middleware to verify live AI classification, rate limiting, IP blocking, and alert creation.
+                </p>
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    <button class="btn btn-sm btn-royal" onclick="triggerSim('all')">
+                        <i class="bi bi-play-fill me-1"></i>Run All Scenarios
+                    </button>
+                    <button class="btn btn-sm btn-outline-success" onclick="triggerSim('normal')">Normal Traffic</button>
+                    <button class="btn btn-sm btn-outline-danger" onclick="triggerSim('sqli')">SQL Injection</button>
+                    <button class="btn btn-sm btn-outline-warning" onclick="triggerSim('xss')">XSS Attack</button>
+                    <button class="btn btn-sm btn-outline-danger" onclick="triggerSim('bruteforce')">Brute Force</button>
+                    <button class="btn btn-sm btn-outline-primary" onclick="triggerSim('abuse')">API Abuse</button>
+                    <button class="btn btn-sm btn-outline-secondary" onclick="triggerSim('suspicious')">Suspicious</button>
+                </div>
+                <div class="table-responsive border rounded-3" style="max-height: 315px; overflow-y: auto;">
+                    <table class="table table-cyber table-sm mb-0">
+                        <thead>
+                            <tr>
+                                <th>Scenario</th>
+                                <th>IP</th>
+                                <th>HTTP</th>
+                                <th>Gateway Verdict</th>
+                            </tr>
+                        </thead>
+                        <tbody id="sim-results-body">
+                            <tr><td colspan="4" class="text-center text-muted py-4">Select a simulation scenario above to execute safe local gateway tests.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function fillPreset(kind) {
+    if (kind === "sqli") {
+        document.getElementById("ana-method").value = "GET";
+        document.getElementById("ana-url").value = "/api/v1/search";
+        document.getElementById("ana-query").value = "q=' OR 1=1 UNION SELECT username, password FROM users --";
+        document.getElementById("ana-payload").value = "";
+        document.getElementById("ana-ua").value = "sqlmap/1.8";
+        document.getElementById("ana-rpm").value = 5;
+        document.getElementById("ana-fail").value = 0;
+    } else if (kind === "xss") {
+        document.getElementById("ana-method").value = "GET";
+        document.getElementById("ana-url").value = "/api/v1/search";
+        document.getElementById("ana-query").value = "q=<script>alert(document.cookie)</script>";
+        document.getElementById("ana-payload").value = "";
+        document.getElementById("ana-ua").value = "Mozilla/5.0";
+        document.getElementById("ana-rpm").value = 2;
+        document.getElementById("ana-fail").value = 0;
+    } else if (kind === "brute") {
+        document.getElementById("ana-method").value = "POST";
+        document.getElementById("ana-url").value = "/api/auth/login";
+        document.getElementById("ana-query").value = "";
+        document.getElementById("ana-payload").value = '{"username": "admin", "password": "guess_991"}';
+        document.getElementById("ana-ua").value = "Hydra/9.5";
+        document.getElementById("ana-rpm").value = 32;
+        document.getElementById("ana-fail").value = 12;
+    } else {
+        document.getElementById("ana-method").value = "GET";
+        document.getElementById("ana-url").value = "/api/v1/products";
+        document.getElementById("ana-query").value = "category=security&page=1";
+        document.getElementById("ana-payload").value = "";
+        document.getElementById("ana-ua").value = "PostmanRuntime/7.42.0";
+        document.getElementById("ana-rpm").value = 4;
+        document.getElementById("ana-fail").value = 0;
+    }
+}
+
+async function analyzeSample() {
+    const box = document.getElementById("analyze-result");
+    try {
+        const res = await fetchJson("/api/dashboard/analyze", {
+            method: "POST",
+            body: JSON.stringify({
+                method: document.getElementById("ana-method").value,
+                url: document.getElementById("ana-url").value,
+                query_params: document.getElementById("ana-query").value,
+                payload: document.getElementById("ana-payload").value,
+                user_agent: document.getElementById("ana-ua").value,
+                requests_per_min: Number(document.getElementById("ana-rpm").value),
+                failed_auth_count: Number(document.getElementById("ana-fail").value),
+            })
+        });
+        box.classList.remove("d-none");
+        box.innerHTML = `
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <div><strong class="text-secondary small">Ensemble Prediction:</strong> ${badgeForLabel(res.predicted_label)}</div>
+                <div><strong class="text-secondary small">Confidence:</strong> <span class="fw-bold text-primary fs-6">${res.confidence_score}%</span></div>
+            </div>
+            <div class="progress mb-3" style="height: 7px;">
+                <div class="progress-bar ${res.is_malicious ? 'bg-danger' : 'bg-success'}" style="width: ${Math.min(100, res.confidence_score)}%"></div>
+            </div>
+            <div class="row g-2 small mb-2">
+                <div class="col-md-4"><div class="p-2 bg-white rounded border">RF: <strong>${escapeHtml(res.models.random_forest.label)}</strong> (${res.models.random_forest.confidence}%)</div></div>
+                <div class="col-md-4"><div class="p-2 bg-white rounded border">DT: <strong>${escapeHtml(res.models.decision_tree.label)}</strong> (${res.models.decision_tree.confidence}%)</div></div>
+                <div class="col-md-4"><div class="p-2 bg-white rounded border">IsoForest: <strong>${escapeHtml(res.models.isolation_forest.status)}</strong> (${res.models.isolation_forest.anomaly_score})</div></div>
+            </div>
+            <div class="small text-muted"><i class="bi bi-info-circle text-primary me-1"></i>${escapeHtml(res.advisory_note)}</div>
+        `;
+    } catch (err) {
+        showToast("Analysis failed: " + err.message, "danger");
+    }
+}
+
+async function triggerSim(scenario) {
+    const tbody = document.getElementById("sim-results-body");
+    tbody.innerHTML = '<tr><td colspan="4" class="text-center text-primary py-4"><span class="spinner-border spinner-border-sm me-2"></span>Executing local simulation...</td></tr>';
+    try {
+        const data = await fetchJson("/api/dashboard/simulate", {
+            method: "POST",
+            body: JSON.stringify({ scenario })
+        });
+        tbody.innerHTML = data.results.map(r => `
+            <tr>
+                <td>${escapeHtml(r.name)}</td>
+                <td class="code-mono">${escapeHtml(r.ip)}</td>
+                <td><span class="soc-pill ${r.status_code >= 400 ? 'soc-pill-danger' : 'soc-pill-success'}">${r.status_code}</span></td>
+                <td>${escapeHtml(r.predicted_label || r.gateway_status)} ${r.confidence_score ? `<span class="text-muted">(${r.confidence_score}%)</span>` : ""}</td>
+            </tr>
+        `).join("");
+        refreshGlobalAlertBadge();
+        showToast(`Executed ${data.count} simulated API requests (${scenario}).`, "primary");
+    } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="4" class="text-danger py-3">${escapeHtml(err.message)}</td></tr>`;
+    }
+}
+
+async function retrainModels() {
+    const btn = document.getElementById("retrain-btn");
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Retraining...';
+    try {
+        await fetchJson("/api/dashboard/retrain", { method: "POST" });
+        location.reload();
+    } catch (err) {
+        showToast("Retrain failed: " + err.message, "danger");
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-arrow-repeat me-1"></i> Retrain Models';
+    }
+}
+</script>
+{% endblock %}

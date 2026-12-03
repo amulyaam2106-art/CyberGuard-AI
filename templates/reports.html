@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+{% block title %}Attack History & Reports — CyberGuard AI{% endblock %}
+{% block page_heading %}Attack History &amp; Security Reports{% endblock %}
+{% block page_subheading %}Generate daily and weekly executive security summaries and export incident logs{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 no-print">
+    <div class="btn-group">
+        <button id="btn-rep-daily" class="btn btn-sm btn-royal" onclick="loadReport('daily')">Daily Report (24h)</button>
+        <button id="btn-rep-weekly" class="btn btn-sm btn-outline-royal" onclick="loadReport('weekly')">Weekly Report (7d)</button>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="/api/dashboard/reports/export" class="btn btn-sm btn-success fw-semibold">
+            <i class="bi bi-download me-1"></i> Export CSV
+        </a>
+        <button class="btn btn-sm btn-outline-secondary fw-semibold" onclick="window.print()">
+            <i class="bi bi-printer me-1"></i> Print Report
+        </button>
+    </div>
+</div>
+
+<!-- Executive Summary Card -->
+<div class="cyber-card p-4 mb-4" id="report-summary-card">
+    <div class="d-flex flex-wrap justify-content-between align-items-center border-bottom pb-3 mb-3 gap-2">
+        <div>
+            <h6 class="mb-0 fw-bold" style="color:var(--cb-navy);" id="rep-title">Daily Security Report</h6>
+            <small class="text-muted" id="rep-generated"></small>
+        </div>
+        <span class="soc-pill soc-pill-royal">Executive Summary</span>
+    </div>
+
+    <div class="row g-3 text-center mb-4">
+        <div class="col-6 col-md-2">
+            <div class="p-2 rounded-3 bg-light border">
+                <div class="kpi-label">Total</div>
+                <div class="fs-4 fw-bold" style="color:var(--cb-navy);" id="rep-total">0</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-2">
+            <div class="p-2 rounded-3 bg-light border">
+                <div class="kpi-label">Safe</div>
+                <div class="fs-4 fw-bold text-success" id="rep-safe">0</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-2">
+            <div class="p-2 rounded-3 bg-light border">
+                <div class="kpi-label">Malicious</div>
+                <div class="fs-4 fw-bold text-danger" id="rep-mal">0</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-2">
+            <div class="p-2 rounded-3 bg-light border">
+                <div class="kpi-label">Mitigated</div>
+                <div class="fs-4 fw-bold text-warning" id="rep-mit">0</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-2">
+            <div class="p-2 rounded-3 bg-light border">
+                <div class="kpi-label">Avg Conf</div>
+                <div class="fs-4 fw-bold text-primary" id="rep-conf">0%</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-2">
+            <div class="p-2 rounded-3 bg-light border">
+                <div class="kpi-label">Alerts</div>
+                <div class="fs-4 fw-bold text-danger" id="rep-alerts">0</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-lg-4">
+            <h6 class="kpi-label mb-2">Attacks by Category</h6>
+            <div class="border rounded-3 overflow-hidden">
+                <table class="table table-cyber table-sm mb-0">
+                    <thead><tr><th>Attack Type</th><th>Count</th><th>Avg Conf</th></tr></thead>
+                    <tbody id="rep-by-type"></tbody>
+                </table>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <h6 class="kpi-label mb-2">Top Offending Source IPs</h6>
+            <div class="border rounded-3 overflow-hidden">
+                <table class="table table-cyber table-sm mb-0">
+                    <thead><tr><th>IP Address</th><th>Attacks</th><th>Last Seen</th></tr></thead>
+                    <tbody id="rep-top-ips"></tbody>
+                </table>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <h6 class="kpi-label mb-2">Top Targeted Endpoints</h6>
+            <div class="border rounded-3 overflow-hidden">
+                <table class="table table-cyber table-sm mb-0">
+                    <thead><tr><th>Endpoint</th><th>Attacks</th></tr></thead>
+                    <tbody id="rep-top-endpoints"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Historical Attack Log -->
+<div class="cyber-card">
+    <div class="card-header">
+        <i class="bi bi-clock-history text-primary me-2"></i>Recorded Attack History
+    </div>
+    <div class="table-responsive">
+        <table class="table table-cyber align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Timestamp</th>
+                    <th>IP Address</th>
+                    <th>Method</th>
+                    <th>Target URL</th>
+                    <th>Classification</th>
+                    <th>Confidence</th>
+                    <th>Response</th>
+                    <th>Action Taken</th>
+                </tr>
+            </thead>
+            <tbody id="history-body">
+                <tr><td colspan="8" class="text-center text-muted py-4">Loading attack history...</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadReport(period = "daily") {
+    const dailyBtn = document.getElementById("btn-rep-daily");
+    const weeklyBtn = document.getElementById("btn-rep-weekly");
+    if (period === "weekly") {
+        weeklyBtn.className = "btn btn-sm btn-royal";
+        dailyBtn.className = "btn btn-sm btn-outline-royal";
+    } else {
+        dailyBtn.className = "btn btn-sm btn-royal";
+        weeklyBtn.className = "btn btn-sm btn-outline-royal";
+    }
+
+    try {
+        const data = await fetchJson(`/api/dashboard/reports?period=${period}`);
+        const rep = data.report;
+        document.getElementById("rep-title").textContent = `Security Summary — ${rep.period}`;
+        document.getElementById("rep-generated").textContent = `Generated: ${rep.generated_at} UTC (Window since ${rep.since})`;
+        document.getElementById("rep-total").textContent = rep.total_requests;
+        document.getElementById("rep-safe").textContent = rep.safe_requests;
+        document.getElementById("rep-mal").textContent = rep.malicious_requests;
+        document.getElementById("rep-mit").textContent = rep.blocked_or_restricted;
+        document.getElementById("rep-conf").textContent = `${rep.avg_confidence}%`;
+        document.getElementById("rep-alerts").textContent = rep.alerts_generated;
+
+        const byTypeEl = document.getElementById("rep-by-type");
+        byTypeEl.innerHTML = (rep.attacks_by_type || []).length
+            ? rep.attacks_by_type.map(r => `<tr><td>${badgeForLabel(r.attack_type)}</td><td class="fw-semibold">${r.count}</td><td>${r.avg_confidence}%</td></tr>`).join("")
+            : '<tr><td colspan="3" class="text-muted text-center py-3">No attacks in selected period.</td></tr>';
+
+        const topIpsEl = document.getElementById("rep-top-ips");
+        topIpsEl.innerHTML = (rep.top_attacker_ips || []).length
+            ? rep.top_attacker_ips.map(r => `<tr><td class="code-mono fw-medium">${escapeHtml(r.ip_address)}</td><td class="fw-semibold">${r.attack_count}</td><td class="text-muted">${escapeHtml(r.last_seen)}</td></tr>`).join("")
+            : '<tr><td colspan="3" class="text-muted text-center py-3">No offending IPs recorded.</td></tr>';
+
+        const topEpEl = document.getElementById("rep-top-endpoints");
+        topEpEl.innerHTML = (rep.top_targeted_endpoints || []).length
+            ? rep.top_targeted_endpoints.map(r => `<tr><td class="code-mono">${escapeHtml(r.endpoint)}</td><td class="fw-semibold">${r.attack_count}</td></tr>`).join("")
+            : '<tr><td colspan="2" class="text-muted text-center py-3">No targeted endpoints recorded.</td></tr>';
+
+        const histEl = document.getElementById("history-body");
+        const hist = data.attack_history || [];
+        histEl.innerHTML = hist.length
+            ? hist.map(h => `
+                <tr>
+                    <td class="text-muted text-nowrap">${escapeHtml(h.timestamp)}</td>
+                    <td class="code-mono fw-medium">${escapeHtml(h.ip_address)}</td>
+                    <td><span class="soc-pill soc-pill-slate">${escapeHtml(h.method)}</span></td>
+                    <td class="code-mono text-truncate" style="max-width: 240px;">${escapeHtml(h.url)}</td>
+                    <td>${badgeForLabel(h.predicted_label)}</td>
+                    <td class="fw-semibold" style="color:var(--cb-navy);">${h.confidence_score}%</td>
+                    <td><span class="soc-pill soc-pill-danger">${h.response_code}</span></td>
+                    <td>${badgeForAction(h.action_taken)}</td>
+                </tr>
+            `).join("")
+            : '<tr><td colspan="8" class="text-center text-muted py-4">No malicious attack events recorded yet.</td></tr>';
+    } catch (err) {
+        console.error(err);
+    }
+}
+
+document.addEventListener("DOMContentLoaded", () => loadReport("daily"));
+</script>
+{% endblock %}

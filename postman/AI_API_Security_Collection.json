@@ -1,0 +1,88 @@
+{
+  "info": {
+    "name": "CyberGuard AI - API Security Gateway Collection",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Postman collection for testing legitimate API requests, JWT authentication, and safe simulated attacks against the local AI-Based API Attack Detection & Protection System."
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://127.0.0.1:5000" },
+    { "key": "api_user_username", "value": "" },
+    { "key": "api_user_password", "value": "" },
+    { "key": "jwt_token", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Health Check",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/health"
+      }
+    },
+    {
+      "name": "2. API Login (Get JWT)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "var jsonData = pm.response.json();",
+              "if (jsonData.access_token) { pm.collectionVariables.set('jwt_token', jsonData.access_token); }"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\": \"{{api_user_username}}\", \"password\": \"{{api_user_password}}\"}"
+        },
+        "url": "{{base_url}}/api/auth/login"
+      }
+    },
+    {
+      "name": "3. Normal Traffic - List Products",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/api/v1/products?category=security"
+      }
+    },
+    {
+      "name": "4. Normal Traffic - Protected Users (JWT)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{jwt_token}}" }],
+        "url": "{{base_url}}/api/v1/users"
+      }
+    },
+    {
+      "name": "5. Safe Simulated SQL Injection (Expect 403 Blocked)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "X-Simulated-Client-IP", "value": "192.168.99.10" }],
+        "url": "{{base_url}}/api/v1/search?q=' UNION SELECT username, password FROM users --"
+      }
+    },
+    {
+      "name": "6. Safe Simulated XSS Attack (Expect 403 Blocked)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "X-Simulated-Client-IP", "value": "172.16.40.10" }],
+        "url": "{{base_url}}/api/v1/search?q=<script>alert('XSS')</script>"
+      }
+    },
+    {
+      "name": "7. Broken Auth - Tampered JWT (Expect 401)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer invalid.tampered.jwt" },
+          { "key": "X-Simulated-Client-IP", "value": "203.0.113.50" }
+        ],
+        "url": "{{base_url}}/api/v1/users"
+      }
+    }
+  ]
+}

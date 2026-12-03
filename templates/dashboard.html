@@ -1,0 +1,364 @@
+{% extends "base.html" %}
+{% block title %}Attack Statistics Dashboard — CyberGuard AI{% endblock %}
+{% block page_heading %}Security Operations Overview{% endblock %}
+{% block page_subheading %}Real-time API traffic analytics, AI threat classification, and system health{% endblock %}
+
+{% block content %}
+<!-- Top 4 Enterprise KPI Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="cyber-card kpi-card h-100">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-label">Total API Requests</div>
+                    <div class="kpi-value mt-2" id="kpi-total">{{ stats.total_requests }}</div>
+                    <div class="small text-muted mt-1">
+                        Safe forwarded: <strong class="text-success" id="kpi-safe">{{ stats.safe_requests }}</strong>
+                    </div>
+                </div>
+                <div class="kpi-icon-box kpi-icon-blue">
+                    <i class="bi bi-globe2"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="cyber-card kpi-card h-100">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-label">Detected Attacks</div>
+                    <div class="kpi-value text-danger mt-2" id="kpi-malicious">{{ stats.malicious_requests }}</div>
+                    <div class="small text-muted mt-1">
+                        Open alerts: <strong class="text-danger" id="kpi-alerts">{{ stats.open_alerts }}</strong>
+                    </div>
+                </div>
+                <div class="kpi-icon-box kpi-icon-red">
+                    <i class="bi bi-shield-exclamation"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="cyber-card kpi-card h-100">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-label">Blocked Requests</div>
+                    <div class="kpi-value mt-2" style="color:var(--cb-royal-dark);" id="kpi-blocked-requests">{{ stats.blocked_requests }}</div>
+                    <div class="small text-muted mt-1">Gateway auto-mitigated</div>
+                </div>
+                <div class="kpi-icon-box kpi-icon-amber">
+                    <i class="bi bi-hand-thumbs-down-fill"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="cyber-card kpi-card h-100">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-label">Active Blocked IPs</div>
+                    <div class="kpi-value mt-2" id="kpi-blocked-ips">{{ stats.active_blocked_ips }}</div>
+                    <div class="small text-muted mt-1">
+                        <a href="{{ url_for('dashboard.blocked_ips_page') }}" class="text-decoration-none fw-medium" style="color:var(--cb-royal);">Manage firewall rules &rarr;</a>
+                    </div>
+                </div>
+                <div class="kpi-icon-box kpi-icon-navy">
+                    <i class="bi bi-slash-circle-fill"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- System Health Status Strip -->
+<div class="cyber-card p-3 mb-4">
+    <div class="row g-3 align-items-center">
+        <div class="col-lg-3 d-flex align-items-center gap-3 border-end-lg">
+            <div class="kpi-icon-box kpi-icon-green" style="width:40px;height:40px;">
+                <i class="bi bi-heart-pulse-fill"></i>
+            </div>
+            <div>
+                <div class="small fw-bold" style="color:var(--cb-navy);">System Health Status</div>
+                <div class="d-flex align-items-center gap-2 small">
+                    <span class="pulse-dot"></span>
+                    <span id="sys-health-badge" class="fw-semibold text-success">Operational • ML Loaded</span>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3 col-lg-2">
+            <div class="kpi-label">Avg Latency</div>
+            <div class="fw-bold fs-6" id="kpi-latency">{{ stats.avg_latency_ms }} ms</div>
+        </div>
+        <div class="col-6 col-md-3 col-lg-2">
+            <div class="kpi-label">CPU Usage</div>
+            <div class="d-flex align-items-center gap-2">
+                <span class="fw-bold fs-6" id="sys-cpu">--%</span>
+                <div class="progress flex-grow-1" style="height:6px;">
+                    <div id="sys-cpu-bar" class="progress-bar bg-primary" style="width: 0%"></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3 col-lg-2">
+            <div class="kpi-label">Memory RSS</div>
+            <div class="fw-bold fs-6" id="sys-ram">-- MB</div>
+        </div>
+        <div class="col-6 col-md-3 col-lg-3 text-lg-end">
+            <div class="kpi-label">Gateway Uptime</div>
+            <div class="fw-bold fs-6 text-primary" id="sys-uptime">--</div>
+        </div>
+    </div>
+</div>
+
+<!-- API Traffic Analytics & Attack Classification Charts -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-8">
+        <div class="cyber-card h-100">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <span><i class="bi bi-graph-up-arrow text-primary me-2"></i>API Traffic Analytics (Safe vs Malicious)</span>
+                <button id="quick-sim-btn" class="btn btn-sm btn-royal" onclick="runQuickSim()">
+                    <i class="bi bi-play-fill me-1"></i> Run Demo Traffic &amp; Attacks
+                </button>
+            </div>
+            <div class="p-3" style="height: 320px;">
+                <canvas id="timelineChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="cyber-card h-100">
+            <div class="card-header">
+                <i class="bi bi-pie-chart-fill text-primary me-2"></i>Attack Classification Chart
+            </div>
+            <div class="p-3" style="height: 320px;">
+                <canvas id="attackDistChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ML Model Performance & Recent Security Alerts -->
+<div class="row g-3">
+    <div class="col-lg-5">
+        <div class="cyber-card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-cpu-fill text-primary me-2"></i>ML Model Performance</span>
+                <span class="soc-pill soc-pill-royal">{{ metrics.dataset_rows or 0 }} samples</span>
+            </div>
+            <div class="p-3">
+                <div style="height: 235px;">
+                    <canvas id="modelPerfChart"></canvas>
+                </div>
+                <div class="advisory-banner mt-3">
+                    <i class="bi bi-info-circle-fill me-1"></i>
+                    <strong>AI Advisory Policy:</strong> {{ advisory_note }}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="cyber-card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-bell-fill text-danger me-2"></i>Recent Security Alerts</span>
+                <a href="{{ url_for('dashboard.alerts_page') }}" class="btn btn-sm btn-outline-royal">View All Alerts</a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-cyber mb-0">
+                    <thead>
+                        <tr>
+                            <th>Severity</th>
+                            <th>Attack Type</th>
+                            <th>Source IP</th>
+                            <th>Endpoint</th>
+                            <th>Confidence</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="mini-alerts-body">
+                        <tr><td colspan="6" class="text-muted text-center py-4">Loading recent security alerts...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const MODEL_METRICS = {{ metrics | tojson }};
+let timelineChart, attackDistChart, modelPerfChart;
+
+function initCharts() {
+    Chart.defaults.color = "#475569";
+    Chart.defaults.borderColor = "#e2e8f0";
+    Chart.defaults.font.family = '"Inter", "Segoe UI", system-ui, sans-serif';
+
+    timelineChart = new Chart(document.getElementById("timelineChart"), {
+        type: "line",
+        data: {
+            labels: [],
+            datasets: [
+                {
+                    label: "Safe Requests",
+                    data: [],
+                    borderColor: "#2563eb",
+                    backgroundColor: "rgba(37, 99, 235, 0.12)",
+                    borderWidth: 2.5,
+                    pointRadius: 3,
+                    fill: true,
+                    tension: 0.35,
+                },
+                {
+                    label: "Malicious Requests",
+                    data: [],
+                    borderColor: "#dc2626",
+                    backgroundColor: "rgba(220, 38, 38, 0.12)",
+                    borderWidth: 2.5,
+                    pointRadius: 3,
+                    fill: true,
+                    tension: 0.35,
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: "index", intersect: false },
+            plugins: { legend: { position: "top", align: "end" } },
+            scales: {
+                y: { beginAtZero: true, grid: { color: "#f1f5f9" } },
+                x: { grid: { display: false } }
+            }
+        }
+    });
+
+    attackDistChart = new Chart(document.getElementById("attackDistChart"), {
+        type: "doughnut",
+        data: {
+            labels: [],
+            datasets: [{
+                data: [],
+                backgroundColor: ["#059669", "#2563eb", "#dc2626", "#d97706", "#7c3aed", "#0a192f"],
+                borderWidth: 2,
+                borderColor: "#ffffff"
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: "64%",
+            plugins: { legend: { position: "bottom" } }
+        }
+    });
+
+    const rfAcc = MODEL_METRICS.random_forest ? MODEL_METRICS.random_forest.accuracy : 0;
+    const dtAcc = MODEL_METRICS.decision_tree ? MODEL_METRICS.decision_tree.accuracy : 0;
+    const isoRate = MODEL_METRICS.isolation_forest ? MODEL_METRICS.isolation_forest.anomaly_detection_rate : 0;
+
+    modelPerfChart = new Chart(document.getElementById("modelPerfChart"), {
+        type: "bar",
+        data: {
+            labels: ["Random Forest", "Decision Tree", "Isolation Forest"],
+            datasets: [{
+                label: "Evaluation Score (%)",
+                data: [rfAcc, dtAcc, isoRate],
+                backgroundColor: ["#1d4ed8", "#3b82f6", "#0a192f"],
+                borderRadius: 8,
+                barThickness: 36
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                y: { beginAtZero: true, max: 100, grid: { color: "#f1f5f9" } },
+                x: { grid: { display: false } }
+            },
+            plugins: { legend: { display: false } }
+        }
+    });
+}
+
+async function refreshDashboard() {
+    try {
+        const stats = await fetchJson("/api/dashboard/stats");
+        document.getElementById("kpi-total").textContent = stats.total_requests;
+        document.getElementById("kpi-safe").textContent = stats.safe_requests;
+        document.getElementById("kpi-malicious").textContent = stats.malicious_requests;
+        document.getElementById("kpi-blocked-requests").textContent = stats.blocked_requests;
+        document.getElementById("kpi-blocked-ips").textContent = stats.active_blocked_ips;
+        document.getElementById("kpi-alerts").textContent = stats.open_alerts;
+        document.getElementById("kpi-latency").textContent = `${stats.avg_latency_ms} ms`;
+
+        if (stats.system_performance) {
+            const sp = stats.system_performance;
+            document.getElementById("sys-cpu").textContent = `${sp.cpu_percent}%`;
+            document.getElementById("sys-cpu-bar").style.width = `${Math.min(100, sp.cpu_percent)}%`;
+            document.getElementById("sys-ram").textContent = `${sp.memory_mb} MB`;
+            document.getElementById("sys-uptime").textContent = formatDuration(sp.uptime_seconds);
+            document.getElementById("sys-health-badge").textContent =
+                sp.model_loaded ? "Operational • ML Loaded" : "Degraded • Model Unloaded";
+        }
+
+        timelineChart.data.labels = stats.timeline.map(t => t.bucket);
+        timelineChart.data.datasets[0].data = stats.timeline.map(t => t.safe_cnt);
+        timelineChart.data.datasets[1].data = stats.timeline.map(t => t.malicious_cnt);
+        timelineChart.update("none");
+
+        attackDistChart.data.labels = stats.attack_distribution.map(a => a.predicted_label);
+        attackDistChart.data.datasets[0].data = stats.attack_distribution.map(a => a.cnt);
+        attackDistChart.update("none");
+
+        const alertResp = await fetchJson("/api/dashboard/alerts");
+        const tbody = document.getElementById("mini-alerts-body");
+        const topAlerts = (alertResp.alerts || []).slice(0, 6);
+        if (!topAlerts.length) {
+            tbody.innerHTML = '<tr><td colspan="6" class="text-muted text-center py-4">No security alerts recorded yet.</td></tr>';
+        } else {
+            tbody.innerHTML = topAlerts.map(a => `
+                <tr>
+                    <td>${badgeForSeverity(a.severity)}</td>
+                    <td>${badgeForLabel(a.attack_type)}</td>
+                    <td class="code-mono fw-medium">${escapeHtml(a.ip_address)}</td>
+                    <td class="code-mono text-muted">${escapeHtml(a.endpoint)}</td>
+                    <td class="fw-semibold" style="color:var(--cb-navy);">${a.confidence_score}%</td>
+                    <td><span class="soc-pill ${a.status === 'Open' ? 'soc-pill-danger' : a.status === 'Acknowledged' ? 'soc-pill-warning' : 'soc-pill-success'}">${escapeHtml(a.status)}</span></td>
+                </tr>
+            `).join("");
+        }
+    } catch (err) {
+        console.error("Dashboard refresh error:", err);
+    }
+}
+
+async function runQuickSim() {
+    const btn = document.getElementById("quick-sim-btn");
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Running...';
+    try {
+        const res = await fetchJson("/api/dashboard/simulate", {
+            method: "POST",
+            body: JSON.stringify({ scenario: "all" })
+        });
+        await refreshDashboard();
+        refreshGlobalAlertBadge();
+        showToast(`Simulation complete: ${res.count} API requests processed.`, "primary");
+    } catch (err) {
+        showToast("Simulation failed: " + err.message, "danger");
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-play-fill me-1"></i> Run Demo Traffic &amp; Attacks';
+    }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    initCharts();
+    refreshDashboard();
+    setInterval(refreshDashboard, 5000);
+});
+</script>
+{% endblock %}

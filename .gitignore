@@ -1,0 +1,42 @@
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Python caches & test artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Environment & private credential files
+.env
+.env.*
+*.pem
+*.key
+*.crt
+*.p12
+secrets/
+
+# Local SQLite databases (runtime-initialized via DATABASE_PATH)
+data/*.db
+data/*.db-wal
+data/*.db-shm
+*.sqlite
+*.sqlite3
+*.db
+
+# Ensure trained ML artifacts and sample dataset remain tracked for deployment
+!ml/models/
+!ml/models/*.joblib
+!ml/models/*.json
+!data/api_requests_dataset.csv
+
+# IDE & OS metadata
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

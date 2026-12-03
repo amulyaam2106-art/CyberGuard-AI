@@ -1,0 +1,174 @@
+{
+  "trained_at": "2026-12-02 16:59:26 UTC",
+  "dataset_rows": 2100,
+  "train_rows": 1575,
+  "test_rows": 525,
+  "classes": [
+    "API Abuse",
+    "Brute Force Attack",
+    "Normal Traffic",
+    "SQL Injection",
+    "Suspicious Activity",
+    "XSS Attack"
+  ],
+  "random_forest": {
+    "accuracy": 100.0,
+    "precision": 100.0,
+    "recall": 100.0,
+    "f1_score": 100.0,
+    "report": {
+      "API Abuse": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 87.0
+      },
+      "Brute Force Attack": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 87.0
+      },
+      "Normal Traffic": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 88.0
+      },
+      "SQL Injection": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 88.0
+      },
+      "Suspicious Activity": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 88.0
+      },
+      "XSS Attack": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 87.0
+      },
+      "accuracy": 1.0,
+      "macro avg": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 525.0
+      },
+      "weighted avg": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 525.0
+      }
+    }
+  },
+  "decision_tree": {
+    "accuracy": 100.0,
+    "precision": 100.0,
+    "recall": 100.0,
+    "f1_score": 100.0,
+    "report": {
+      "API Abuse": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 87.0
+      },
+      "Brute Force Attack": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 87.0
+      },
+      "Normal Traffic": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 88.0
+      },
+      "SQL Injection": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 88.0
+      },
+      "Suspicious Activity": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 88.0
+      },
+      "XSS Attack": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 87.0
+      },
+      "accuracy": 1.0,
+      "macro avg": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 525.0
+      },
+      "weighted avg": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 525.0
+      }
+    }
+  },
+  "isolation_forest": {
+    "binary_accuracy": 76.57,
+    "anomaly_detection_rate": 76.89
+  },
+  "top_features": [
+    {
+      "feature": "xss_pattern_count",
+      "importance": 0.1404
+    },
+    {
+      "feature": "sqli_keyword_count",
+      "importance": 0.1222
+    },
+    {
+      "feature": "failed_auth_count",
+      "importance": 0.1177
+    },
+    {
+      "feature": "digit_ratio",
+      "importance": 0.1167
+    },
+    {
+      "feature": "requests_per_min",
+      "importance": 0.0998
+    },
+    {
+      "feature": "header_anomaly_score",
+      "importance": 0.0658
+    },
+    {
+      "feature": "uppercase_ratio",
+      "importance": 0.0513
+    },
+    {
+      "feature": "has_auth_header",
+      "importance": 0.0501
+    },
+    {
+      "feature": "is_auth_endpoint",
+      "importance": 0.0469
+    },
+    {
+      "feature": "entropy",
+      "importance": 0.0329
+    }
+  ]
+}

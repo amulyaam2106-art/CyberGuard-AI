@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% block title %}API Traffic Monitor — CyberGuard AI{% endblock %}
+{% block page_heading %}API Traffic Monitor{% endblock %}
+{% block page_subheading %}Live inspection of incoming &amp; outgoing API requests, headers, response codes, and AI verdicts{% endblock %}
+
+{% block content %}
+<div class="cyber-card mb-3 p-3">
+    <div class="row g-3 align-items-end">
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold text-secondary mb-1">Classification Filter</label>
+            <select id="filter-label" class="form-select form-select-sm">
+                <option value="All">All Traffic</option>
+                <option value="Normal Traffic">Normal Traffic</option>
+                <option value="SQL Injection">SQL Injection</option>
+                <option value="XSS Attack">XSS Attack</option>
+                <option value="Brute Force Attack">Brute Force Attack</option>
+                <option value="API Abuse">API Abuse</option>
+                <option value="Suspicious Activity">Suspicious Activity</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold text-secondary mb-1">Source IP Filter</label>
+            <input type="text" id="filter-ip" class="form-control form-control-sm code-mono" placeholder="e.g. 192.168.">
+        </div>
+        <div class="col-md-3">
+            <div class="form-check mb-1">
+                <input class="form-check-input" type="checkbox" id="filter-malicious">
+                <label class="form-check-label small fw-medium text-secondary" for="filter-malicious">
+                    Malicious Traffic Only
+                </label>
+            </div>
+        </div>
+        <div class="col-md-3 text-md-end">
+            <button class="btn btn-sm btn-royal" onclick="loadTraffic()">
+                <i class="bi bi-arrow-clockwise me-1"></i> Refresh Stream
+            </button>
+        </div>
+    </div>
+</div>
+
+<div class="cyber-card">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span><span class="pulse-dot me-2"></span>Live Request Stream <small class="text-muted fw-normal">(Auto-refreshes every 4s)</small></span>
+        <span class="soc-pill soc-pill-royal" id="traffic-count">0 entries</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-cyber table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Timestamp (UTC)</th>
+                    <th>IP Address</th>
+                    <th>Method</th>
+                    <th>Request URL</th>
+                    <th>Code</th>
+                    <th>Latency</th>
+                    <th>AI Classification</th>
+                    <th>Confidence</th>
+                    <th>Action</th>
+                    <th>Inspect</th>
+                </tr>
+            </thead>
+            <tbody id="traffic-table-body">
+                <tr><td colspan="10" class="text-center text-muted py-4">Loading API traffic...</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Light Enterprise Modal for Request Telemetry Inspection -->
+<div class="modal fade" id="inspectModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 14px;">
+            <div class="modal-header bg-light border-bottom">
+                <h6 class="modal-title fw-bold" style="color:var(--cb-navy);">
+                    <i class="bi bi-search text-primary me-2"></i>API Request Telemetry Inspection
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body small">
+                <div class="mb-3">
+                    <div class="kpi-label mb-1">Request Endpoint</div>
+                    <div id="modal-url" class="code-mono fw-semibold text-primary p-2 bg-light rounded border"></div>
+                </div>
+                <div class="mb-3">
+                    <div class="kpi-label mb-1">Query Parameters</div>
+                    <pre id="modal-query" class="payload-pre"></pre>
+                </div>
+                <div class="mb-3">
+                    <div class="kpi-label mb-1">Payload Preview</div>
+                    <pre id="modal-payload" class="payload-pre"></pre>
+                </div>
+                <div>
+                    <div class="kpi-label mb-1">Inspected Headers (Redacted)</div>
+                    <pre id="modal-headers" class="payload-pre"></pre>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let cachedLogs = [];
+
+async function loadTraffic() {
+    const label = encodeURIComponent(document.getElementById("filter-label").value);
+    const ip = encodeURIComponent(document.getElementById("filter-ip").value);
+    const malOnly = document.getElementById("filter-malicious").checked;
+    try {
+        const data = await fetchJson(`/api/dashboard/traffic?limit=100&label=${label}&ip=${ip}&malicious_only=${malOnly}`);
+        cachedLogs = data.logs || [];
+        document.getElementById("traffic-count").textContent = `${cachedLogs.length} entries`;
+
+        const tbody = document.getElementById("traffic-table-body");
+        if (!cachedLogs.length) {
+            tbody.innerHTML = '<tr><td colspan="10" class="text-center text-muted py-4">No matching API traffic logs found.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = cachedLogs.map((row, idx) => `
+            <tr>
+                <td class="text-nowrap text-muted">${escapeHtml(row.timestamp)}</td>
+                <td class="code-mono fw-medium">${escapeHtml(row.ip_address)}</td>
+                <td><span class="soc-pill soc-pill-slate">${escapeHtml(row.method)}</span></td>
+                <td class="code-mono text-truncate" style="max-width: 240px;" title="${escapeHtml(row.url)}">${escapeHtml(row.url)}</td>
+                <td><span class="soc-pill ${row.response_code >= 400 ? 'soc-pill-danger' : 'soc-pill-success'}">${row.response_code}</span></td>
+                <td class="text-muted">${row.latency_ms} ms</td>
+                <td>${badgeForLabel(row.predicted_label)}</td>
+                <td class="fw-semibold" style="color:var(--cb-navy);">${row.confidence_score}%</td>
+                <td>${badgeForAction(row.action_taken)}</td>
+                <td>
+                    <button class="btn btn-sm btn-outline-royal py-0 px-2" onclick="inspectRow(${idx})" title="Inspect headers & payload">
+                        <i class="bi bi-eye"></i>
+                    </button>
+                </td>
+            </tr>
+        `).join("");
+    } catch (err) {
+        console.error(err);
+    }
+}
+
+function inspectRow(idx) {
+    const row = cachedLogs[idx];
+    if (!row) return;
+    document.getElementById("modal-url").textContent = `${row.method} ${row.url}`;
+    document.getElementById("modal-query").textContent = row.query_params || "(none)";
+    document.getElementById("modal-payload").textContent = row.payload_preview || "(empty)";
+    try {
+        document.getElementById("modal-headers").textContent = JSON.stringify(JSON.parse(row.headers || "{}"), null, 2);
+    } catch {
+        document.getElementById("modal-headers").textContent = row.headers || "{}";
+    }
+    new bootstrap.Modal(document.getElementById("inspectModal")).show();
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    loadTraffic();
+    document.getElementById("filter-label").addEventListener("change", loadTraffic);
+    document.getElementById("filter-malicious").addEventListener("change", loadTraffic);
+    document.getElementById("filter-ip").addEventListener("input", loadTraffic);
+    setInterval(loadTraffic, 4000);
+});
+</script>
+{% endblock %}

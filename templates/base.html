@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}CyberGuard AI — Enterprise API Security SOC{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/cyber.css') }}" rel="stylesheet">
+</head>
+<body>
+<div class="soc-wrapper">
+    <!-- Desktop Enterprise Navy Sidebar -->
+    <aside class="soc-sidebar">
+        <a href="{{ url_for('dashboard.index') }}" class="soc-brand">
+            <div class="soc-brand-icon"><i class="bi bi-shield-lock-fill"></i></div>
+            <div>
+                <div class="fw-bold text-white lh-sm fs-6">CyberGuard AI</div>
+                <small class="text-info-emphasis" style="font-size: 0.72rem; color: #93c5fd !important;">Enterprise API Security</small>
+            </div>
+        </a>
+
+        <nav class="nav flex-column soc-nav flex-grow-1">
+            <div class="soc-nav-section">Monitoring</div>
+            <a class="nav-link {% if active_page == 'dashboard' %}active{% endif %}" href="{{ url_for('dashboard.index') }}">
+                <i class="bi bi-grid-1x2-fill"></i> Attack Statistics
+            </a>
+            <a class="nav-link {% if active_page == 'traffic' %}active{% endif %}" href="{{ url_for('dashboard.traffic_page') }}">
+                <i class="bi bi-activity"></i> API Traffic Monitor
+            </a>
+            <a class="nav-link {% if active_page == 'detection' %}active{% endif %}" href="{{ url_for('dashboard.detection_page') }}">
+                <i class="bi bi-cpu-fill"></i> AI Attack Detection
+            </a>
+
+            <div class="soc-nav-section mt-2">Protection &amp; Response</div>
+            <a class="nav-link {% if active_page == 'blocked_ips' %}active{% endif %}" href="{{ url_for('dashboard.blocked_ips_page') }}">
+                <i class="bi bi-shield-x"></i> Blocked IPs &amp; Users
+            </a>
+            <a class="nav-link {% if active_page == 'alerts' %}active{% endif %}" href="{{ url_for('dashboard.alerts_page') }}">
+                <i class="bi bi-bell-fill"></i> Security Alerts
+                <span id="sidebar-alert-badge" class="badge bg-danger rounded-pill ms-auto" style="display:none;">0</span>
+            </a>
+
+            <div class="soc-nav-section mt-2">Governance</div>
+            <a class="nav-link {% if active_page == 'reports' %}active{% endif %}" href="{{ url_for('dashboard.reports_page') }}">
+                <i class="bi bi-file-earmark-bar-graph-fill"></i> History &amp; Reports
+            </a>
+        </nav>
+
+        <div class="mt-3 pt-3 border-top border-light border-opacity-10">
+            <div class="sidebar-status-box mb-3">
+                <div class="d-flex align-items-center justify-content-between mb-1">
+                    <small class="text-white fw-semibold"><span class="pulse-dot me-2"></span>Gateway Active</small>
+                    <span class="badge bg-primary bg-opacity-75">ML v1.0</span>
+                </div>
+                <small class="d-block" style="color: #94a3b8; font-size: 0.74rem;">RF + DT + Isolation Forest</small>
+            </div>
+            <a href="{{ url_for('auth.admin_logout') }}" class="btn btn-outline-light btn-sm w-100 border-opacity-25">
+                <i class="bi bi-box-arrow-right me-1"></i> Sign Out ({{ admin_user }})
+            </a>
+        </div>
+    </aside>
+
+    <!-- Mobile Offcanvas Sidebar -->
+    <div class="offcanvas offcanvas-start offcanvas-navy d-lg-none" tabindex="-1" id="mobileSidebar">
+        <div class="offcanvas-header border-bottom border-light border-opacity-10">
+            <div class="d-flex align-items-center gap-2">
+                <div class="soc-brand-icon" style="width:36px;height:36px;font-size:1.1rem;"><i class="bi bi-shield-lock-fill"></i></div>
+                <div>
+                    <div class="fw-bold text-white lh-sm">CyberGuard AI</div>
+                    <small style="color:#93c5fd;font-size:0.72rem;">Enterprise API Security</small>
+                </div>
+            </div>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas"></button>
+        </div>
+        <div class="offcanvas-body d-flex flex-column">
+            <nav class="nav flex-column soc-nav flex-grow-1">
+                <a class="nav-link {% if active_page == 'dashboard' %}active{% endif %}" href="{{ url_for('dashboard.index') }}">
+                    <i class="bi bi-grid-1x2-fill"></i> Attack Statistics
+                </a>
+                <a class="nav-link {% if active_page == 'traffic' %}active{% endif %}" href="{{ url_for('dashboard.traffic_page') }}">
+                    <i class="bi bi-activity"></i> API Traffic Monitor
+                </a>
+                <a class="nav-link {% if active_page == 'detection' %}active{% endif %}" href="{{ url_for('dashboard.detection_page') }}">
+                    <i class="bi bi-cpu-fill"></i> AI Attack Detection
+                </a>
+                <a class="nav-link {% if active_page == 'blocked_ips' %}active{% endif %}" href="{{ url_for('dashboard.blocked_ips_page') }}">
+                    <i class="bi bi-shield-x"></i> Blocked IPs &amp; Users
+                </a>
+                <a class="nav-link {% if active_page == 'alerts' %}active{% endif %}" href="{{ url_for('dashboard.alerts_page') }}">
+                    <i class="bi bi-bell-fill"></i> Security Alerts
+                    <span id="mobile-alert-badge" class="badge bg-danger rounded-pill ms-auto" style="display:none;">0</span>
+                </a>
+                <a class="nav-link {% if active_page == 'reports' %}active{% endif %}" href="{{ url_for('dashboard.reports_page') }}">
+                    <i class="bi bi-file-earmark-bar-graph-fill"></i> History &amp; Reports
+                </a>
+            </nav>
+            <a href="{{ url_for('auth.admin_logout') }}" class="btn btn-outline-light btn-sm w-100 mt-3">
+                <i class="bi bi-box-arrow-right me-1"></i> Sign Out ({{ admin_user }})
+            </a>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="soc-main">
+        <header class="soc-topbar">
+            <div class="d-flex align-items-center gap-3">
+                <button class="btn btn-outline-secondary btn-sm d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileSidebar" aria-label="Toggle navigation">
+                    <i class="bi bi-list fs-5"></i>
+                </button>
+                <div>
+                    <h5 class="mb-0 fw-bold" style="color: var(--cb-navy);">{% block page_heading %}Security Operations Center{% endblock %}</h5>
+                    <small class="text-muted d-none d-sm-inline">{% block page_subheading %}Real-time AI-powered API Threat Detection &amp; Prevention{% endblock %}</small>
+                </div>
+            </div>
+
+            <div class="d-flex align-items-center gap-2">
+                <span class="soc-pill soc-pill-success d-none d-md-inline-flex">
+                    <span class="pulse-dot"></span> Gateway Protected
+                </span>
+                <a href="{{ url_for('dashboard.detection_page') }}" class="btn btn-sm btn-outline-royal">
+                    <i class="bi bi-lightning-charge-fill me-1"></i><span class="d-none d-sm-inline">Attack Simulator</span>
+                </a>
+                <div class="soc-pill soc-pill-slate">
+                    <i class="bi bi-person-circle text-primary"></i>
+                    <span class="fw-semibold">{{ admin_user }}</span>
+                </div>
+            </div>
+        </header>
+
+        <main class="soc-content">
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+</div>
+
+<!-- Enterprise Toast Container -->
+<div id="soc-toast-container" class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1090;"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/soc.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>
